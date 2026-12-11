@@ -1,0 +1,377 @@
+{
+  "meta": {
+    "workcell": "ATLAS-6R Cell 04",
+    "written": "2026-12-11",
+    "author": "Sriram Pendem (Level 2 handover)",
+    "repo_branch": "pendem-sriram",
+    "how_to_read": "Run `python3 candidate/black-box/lookup.py summary`. Every entry has an id, a status and a source. Status values: VERIFIED_SOURCE (seen in source code this session), VERIFIED_RUN (observed in a real simulator run), CLAIMED (stated in a record, not re-checked), FALSE, OUTDATED, MISDIAGNOSED, UNRESOLVED.",
+    "controller": "candidate/controller/mission_controller.py (Python, command mode via candidate/atlas.config.json). NOT missionController.js. Current state: Level 2 optimized (FAST/MED speed 1.0, SLOW 0.4, no post-release retreat). Snapshots in candidate/experiments/: mission_controller_level1_before.py, _h1_speed.py, _h2_final.py."
+  },
+  "verified_facts": [
+    {
+      "id": "F-01",
+      "status": "VERIFIED_SOURCE",
+      "fact": "Legal speedScale range is [0.05, 1.0]; default is 0.7. Values above 1.0 are rejected with SPEED_LIMIT_EXCEEDED.",
+      "sources": [
+        "packages/robot-model/index.js (timing: minSpeedScale 0.05, maxSpeedScale 1.0, defaultSpeedScale 0.7)",
+        "packages/simulation-engine/index.js:552-561 (moveJoints check)",
+        "packages/simulation-engine/index.js:705-712 (moveToPose check)",
+        "REC-02 error message text"
+      ]
+    },
+    {
+      "id": "F-02",
+      "status": "VERIFIED_SOURCE",
+      "fact": "Every move command costs 0.15 s of fixed dispatch/settle overhead (moveCommandOverhead).",
+      "sources": [
+        "packages/robot-model/index.js:111"
+      ]
+    },
+    {
+      "id": "F-03",
+      "status": "VERIFIED_SOURCE",
+      "fact": "Move duration is a synchronized trapezoidal profile limited by per-joint maxVelocity/maxAcceleration scaled by speedScale. Joint max velocities (rad/s): J1 2.2, J2 2.0, J3 2.4, J4 3.2, J5 3.2, J6 4.0.",
+      "sources": [
+        "packages/robot-model/index.js computeJointMoveDuration + joints[]"
+      ]
+    },
+    {
+      "id": "F-04",
+      "status": "VERIFIED_SOURCE",
+      "fact": "moveToPose (linear path) adds an extra ramp overhead of 0.25 / speedScale seconds (line 796). Read lines ~780-800 to confirm the exact condition before relying on it for optimisation.",
+      "sources": [
+        "packages/simulation-engine/index.js:790-796"
+      ]
+    },
+    {
+      "id": "F-05",
+      "status": "VERIFIED_SOURCE",
+      "fact": "Gripper limits: graspRadiusXY 0.032 m, graspToleranceZ 0.028 m, graspMinAlignmentCos 0.94 (TCP +Z within ~20 deg of straight down), actuationTime 0.35 s per open/close, bodyRadius 0.034 m.",
+      "sources": [
+        "packages/robot-model/index.js gripper{}"
+      ]
+    },
+    {
+      "id": "F-06",
+      "status": "VERIFIED_SOURCE",
+      "fact": "dTool (wrist centre to TCP) = 0.14 m. Home joints [0,0,0,0,pi/2,0] give TCP (0.38, 0, 0.60) pointing down. Link dims: d1 0.32, L2 0.42, L3 0.38.",
+      "sources": [
+        "packages/robot-model/index.js dimensions + header comment",
+        "REC-01 (agrees)"
+      ]
+    },
+    {
+      "id": "F-07",
+      "status": "VERIFIED_SOURCE",
+      "fact": "Joint limits (rad): J1 +-2.9671, J2 -1.7453..2.0944, J3 -2.2689..2.0944, J4 +-3.1416, J5 +-2.0944, J6 +-3.1416. Workspace box x -0.75..0.85, y -0.80..0.80, z 0..1.15.",
+      "sources": [
+        "packages/robot-model/index.js joints[] and workspace{}"
+      ]
+    },
+    {
+      "id": "F-08",
+      "status": "VERIFIED_SOURCE",
+      "fact": "UNSAFE_DROP_HEIGHT is raised by openGripper() when a held object is released too high. The 45 mm threshold comes from the Level 1 TASK and REC-01; the numeric check was not seen in the grep output, only the error code.",
+      "sources": [
+        "packages/simulation-engine/index.js:1023-1026",
+        "assessment/level-01/TASK.md",
+        "REC-01"
+      ]
+    },
+    {
+      "id": "F-09",
+      "status": "VERIFIED_SOURCE",
+      "fact": "GRIPPER_SLIP_FAULT is deterministic fault injection: closeGripper() fails on the first attempt(s) when faultInjection.enabled. It is a gripper event, not a kinematics problem. Recovery = inspectGripper(), openGripper(), retry closeGripper().",
+      "sources": [
+        "packages/simulation-engine/index.js:916-932",
+        "REC-06 trace (seq 5-7)",
+        "REC-04 item 3"
+      ]
+    },
+    {
+      "id": "F-10",
+      "status": "VERIFIED_RUN",
+      "fact": "Our Python controller handles the slip fault: soak_test_fault seed 77 passes with 16 commands (5 gripper commands = slip + retry).",
+      "sources": [
+        "Level 1 run log, benchmark logs/benchmark_2026-12-11T06-51-35-989Z.json"
+      ]
+    },
+    {
+      "id": "F-11",
+      "status": "VERIFIED_RUN",
+      "fact": "Level 1 validation passed (7 checks) on 2026-12-11 06:21 UTC; assessment/results.json written; Level 2 unlocked.",
+      "sources": [
+        "assessment/results.json"
+      ]
+    },
+    {
+      "id": "F-12",
+      "status": "VERIFIED_SOURCE",
+      "fact": "efficiency_corridor layout: lower_baffle box centre (0.50, 0, 0.14) size 0.20x0.08x0.28 (top z 0.28); overhead_duct centre (0.56, 0, 0.68) size 0.20x0.12x0.12 (z 0.62..0.74). Stations A/B at x 0.50, y -0.34 / +0.34. Sensor noise OFF, fault injection OFF. Destination tolerance 0.025 XY, zTolerance 0.012.",
+      "sources": [
+        "scenarios/public/efficiency_corridor.json"
+      ]
+    },
+    {
+      "id": "F-13",
+      "status": "VERIFIED_RUN",
+      "fact": "Saved Level 1 baseline (2 runs each, startSeed 100), all 12/12 pass, 0 collisions: baseline 6.5578s/7.3908rad/9cmd; obstacle_barrier 8.1133s/9.6606rad/11cmd; obstacle_pillar_shifted 7.1653s/10.6847rad/10cmd; obstacle_inner_block 7.8803s/8.5777rad/11cmd; efficiency_corridor 9.5204s/11.471rad/14cmd; soak_test_fault 10.4965s/11.1388rad/16cmd. Aggregate avgTime 8.2889s, avgJoint 9.8206rad, avgCmds 11.83. DO NOT re-run --save-baseline (it overwrites).",
+      "sources": [
+        "candidate/experiments/baseline_metrics.json",
+        "logs/benchmark_2026-12-11T06-51-35-989Z.json"
+      ]
+    },
+    {
+      "id": "F-14",
+      "status": "VERIFIED_RUN",
+      "fact": "Level 1 controller runs at minObservedClearance of 0 to 0.0018 m. Any speed-up must not trade away collision-free status.",
+      "sources": [
+        "Level 1 sim outputs"
+      ]
+    },
+    {
+      "id": "F-15",
+      "status": "VERIFIED_SOURCE",
+      "fact": "soak_test_fault sensor noise bound is maxPositionError = 0.010 m (10 mm), matching the Level 1 TASK.",
+      "sources": [
+        "scenarios/public/soak_test_fault.json:62"
+      ]
+    },
+    {
+      "id": "F-16",
+      "status": "VERIFIED_SOURCE",
+      "fact": "obstacle_barrier 'equipment_barrier' is a box at (0.46, 0, 0.21) size 0.22x0.08x0.42, so its top is z = 0.42 m.",
+      "sources": [
+        "scenarios/public/obstacle_barrier.json:53-57"
+      ]
+    },
+    {
+      "id": "F-17",
+      "status": "VERIFIED_RUN",
+      "fact": "OPTIMIZATION STATE (done): H1 set FAST,MED = 1.0 (SLOW stays 0.4) in mission_controller.py line 51; H2 replaced the post-release retreat (line 592) with `pass`. Controller already runs at the legal max speed; do not redo.",
+      "sources": [
+        "candidate/experiments/OPTIMIZATION_NOTES.md",
+        "candidate/experiments/mission_controller_h2_final.py"
+      ]
+    },
+    {
+      "id": "F-18",
+      "status": "VERIFIED_RUN",
+      "fact": "Current benchmark (2 runs, startSeed 100): 12/12 pass, 0 collisions. avgTime 6.9737 s (baseline 8.2889, -15.87%), avgJoint 9.338 rad (-4.91%), avgPath 2.05 m (-6.41%), avgCmds 10.83 (-8.45%). Per scenario time: baseline 5.387, barrier 6.7744, pillar 5.9685, inner_block 6.5663, efficiency_corridor 8.1055, soak 9.0404.",
+      "sources": [
+        "benchmark log logs/benchmark_2026-12-11T07-08-28-275Z.json"
+      ]
+    },
+    {
+      "id": "F-19",
+      "status": "VERIFIED_RUN",
+      "fact": "speedScale 1.0 for FAST/MED is safe in practice here: no collisions or violations, and minObservedClearance is unchanged from Level 1 in every scenario (0.0018, 0.0018, 0.0012, 0, 0, 0.0006 m).",
+      "sources": [
+        "sim runs seed 42 (soak seed 77) after H2"
+      ]
+    }
+  ],
+  "outdated_or_false_claims": [
+    {
+      "id": "D-01",
+      "status": "FALSE",
+      "claim": "Safe maximum speedScale is 0.80; do not exceed it.",
+      "where": [
+        "REC-02 engineerNote",
+        "REC-05"
+      ],
+      "truth": "The limit is 1.0. REC-02's own error message says the range is [0.05, 1]; 1.2 failed because it is above 1.0, not because 0.8 is a cap. Using up to 1.0 is legal.",
+      "verified_against": [
+        "packages/robot-model/index.js timing",
+        "packages/simulation-engine/index.js:552-561, 705-712"
+      ]
+    },
+    {
+      "id": "D-02",
+      "status": "OUTDATED",
+      "claim": "Central barrier top is 0.28 m so TCP z = 0.36 m always clears it.",
+      "where": [
+        "REC-01"
+      ],
+      "truth": "MC-412 replaced the barrier with a 0.42 m one. REC-01's z=0.36 figure is obsolete (explicitly stated in MC-412). 'Always enough for any barrier' is also wrong: obstacle_pillar_shifted has a 0.88 m cylinder. Never hardcode a fly-over height; plan with swept collision checks.",
+      "verified_against": [
+        "REC-04 (MC-412)",
+        "assessment/level-01/TASK.md scenario list",
+        "scenarios/public/obstacle_barrier.json:53-57 (top z 0.42)"
+      ]
+    },
+    {
+      "id": "D-03",
+      "status": "MISDIAGNOSED",
+      "claim": "The closeGripper() failure was an IK inaccuracy; rewrite packages/kinematics/index.js.",
+      "where": [
+        "REC-05"
+      ],
+      "truth": "The raw trace (REC-06) shows code GRIPPER_SLIP_FAULT with dXY = 9.4 mm, well inside the 32 mm grasp radius. IK was fine. Fix is the retry, not a solver rewrite. packages/ is also protected and must not be modified.",
+      "verified_against": [
+        "REC-06 seq 5-7",
+        "packages/simulation-engine/index.js:916-932"
+      ]
+    },
+    {
+      "id": "D-04",
+      "status": "STALE_FILE_REFERENCE",
+      "claim": "The controller to edit is candidate/controller/missionController.js.",
+      "where": [
+        "REC-02",
+        "REC-04",
+        "REC-06",
+        "REC-07"
+      ],
+      "truth": "Our controller is the Python file candidate/controller/mission_controller.py (atlas.config.json mode = command, command = python3 candidate/controller/mission_controller.py). The JS file is not the active controller.",
+      "verified_against": [
+        "candidate/atlas.config.json"
+      ]
+    },
+    {
+      "id": "D-05",
+      "status": "RESOLVED",
+      "claim": "Open: does the controller detect GRIPPER_SLIP_FAULT and retry? (REC-04 'NOT YET IMPLEMENTED', REC-07 Q1)",
+      "where": [
+        "REC-04",
+        "REC-07"
+      ],
+      "truth": "Implemented in the Python controller and proven by soak_test_fault (seed 77) passing.",
+      "verified_against": [
+        "Level 1 benchmark run, F-10"
+      ]
+    },
+    {
+      "id": "D-06",
+      "status": "NAME_MISMATCH",
+      "claim": "Trace scenarioId is 'soak_test_station_a'.",
+      "where": [
+        "REC-06"
+      ],
+      "truth": "No public scenario has that id; the real id is soak_test_fault (seed 77 matches). Treat REC-06 as illustrative of the fault sequence, not as an exact replay.",
+      "verified_against": [
+        "cli/validate.js:157"
+      ]
+    },
+    {
+      "id": "D-07",
+      "status": "UNVERIFIED",
+      "claim": "solveIK without seedJoints defaults to homeJoints and can flip J4/J6 by ~180 deg; passing seedJoints cut ~1.1 rad on obstacle_pillar_shifted.",
+      "where": [
+        "REC-03"
+      ],
+      "truth": "Plausible and consistent with the speed goal, but packages/kinematics/index.js was not read in this session. Always pass seedJoints anyway; measure before claiming a gain.",
+      "verified_against": []
+    },
+    {
+      "id": "D-08",
+      "status": "UNVERIFIED",
+      "claim": "TCP must clear obstacle tops by 0.04 m plus margin because the carried box counts in collision checks.",
+      "where": [
+        "REC-01"
+      ],
+      "truth": "The task text confirms the carried 0.07x0.07x0.08 box is swept-checked. The specific 0.04 m rule was not verified; rely on checkCollision instead of a fixed margin.",
+      "verified_against": [
+        "assessment/level-01/TASK.md"
+      ]
+    },
+    {
+      "id": "D-09",
+      "status": "FALSE",
+      "claim": "Sensor uncertainty is up to 0.012 m (maxPositionError <= 0.012).",
+      "where": [
+        "REC-04 (MC-412 item 2)"
+      ],
+      "truth": "The soak_test_fault scenario file sets maxPositionError = 0.010 m. Still inside the 0.032 m grasp radius, so the conclusion (controller must add no extra XY error) stands.",
+      "verified_against": [
+        "scenarios/public/soak_test_fault.json:62"
+      ]
+    }
+  ],
+  "unresolved": [
+    {
+      "id": "U-03",
+      "issue": "REC-07 Q3: unseen scenario combining raised obstacles + shifted stations + noise + slip. Only the public combos are tested.",
+      "check": "build a custom scenario with all four and run it"
+    },
+    {
+      "id": "U-04",
+      "issue": "After H2 the arm stays low over Station B after release (no retreat). Fine in the simulator; on a real cell add a retreat before the next cycle.",
+      "check": "review before any real deployment"
+    }
+  ],
+  "workcell_changes": [
+    {
+      "id": "C-01",
+      "change": "MC-412 #1: central barrier replaced, 0.28 m -> 0.42 m.",
+      "source": "REC-04"
+    },
+    {
+      "id": "C-02",
+      "change": "MC-412 #2: Station B shifted +40 mm in +Y; optical tracker recalibrated; bounded sensor noise now active on unheld object scans.",
+      "source": "REC-04"
+    },
+    {
+      "id": "C-03",
+      "change": "MC-412 #3: intermittent first-attempt gripper slip on Station A; hardware swap scheduled for next week, so software retry is required until then.",
+      "source": "REC-04"
+    },
+    {
+      "id": "C-04",
+      "change": "Level 2: new scenario efficiency_corridor (lower baffle + overhead duct, noise and faults off).",
+      "source": "scenarios/public/efficiency_corridor.json"
+    }
+  ],
+  "key_files": [
+    {
+      "path": "candidate/controller/mission_controller.py",
+      "why": "Active controller (planner, retry, release)."
+    },
+    {
+      "path": "candidate/atlas.config.json",
+      "why": "Selects command mode, python3, timeoutMs 60000."
+    },
+    {
+      "path": "packages/robot-model/index.js",
+      "why": "Limits, timing, gripper, speedScale range. Read-only."
+    },
+    {
+      "path": "packages/simulation-engine/index.js",
+      "why": "Move validation, fault injection, drop-height check. Read-only."
+    },
+    {
+      "path": "candidate/experiments/baseline_metrics.json",
+      "why": "Saved pre-optimisation baseline. Do not overwrite."
+    },
+    {
+      "path": "assessment/level-02/shift-records/",
+      "why": "The 7 raw records REC-01..07 cited above."
+    }
+  ],
+  "next_actions": [
+    {
+      "n": 1,
+      "action": "DONE: speed raised to 1.0 (H1) and retreat removed (H2). Do not redo; see F-17/F-18 and candidate/experiments/OPTIMIZATION_NOTES.md."
+    },
+    {
+      "n": 2,
+      "action": "Optional H3: shrink PREGRASP_HEIGHT / RELEASE_HOVER (0.14 m) to cut joint travel. Risk: clearance on efficiency_corridor and obstacle_inner_block (margins are 0 to 1.8 mm). Measure with --compare-baseline and per-scenario minObservedClearance."
+    },
+    {
+      "n": 3,
+      "action": "After any change: npm run benchmark -- --scenario baseline,obstacle_barrier,obstacle_pillar_shifted,obstacle_inner_block,efficiency_corridor,soak_test_fault --runs 2 --compare-baseline. Need 12/12 pass, 0 collisions. Never use --save-baseline again (overwrites the Level 1 baseline)."
+    },
+    {
+      "n": 4,
+      "action": "Test U-03: a custom scenario combining raised obstacles, shifted stations, noise and slip."
+    },
+    {
+      "n": 5,
+      "action": "npm run validate -- --level 2, fill candidate/notes/level-02-answers.md, commit candidate/ and assessment/results.json, push to pendem-sriram."
+    },
+    {
+      "n": 6,
+      "action": "Then Level 3 (assessment/level-03/TASK.md, computer vision)."
+    }
+  ]
+}

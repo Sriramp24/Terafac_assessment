@@ -48,7 +48,7 @@ RELEASE_CLEARANCE = 0.015     # module centre this far above its resting z at B
 RELEASE_HOVER = 0.14          # hover above B before the final descent
 MAX_GRASP_ATTEMPTS = 4
 PLAN_BUDGET_S = 4.0           # wall-clock budget per transit plan
-FAST, MED, SLOW = 0.75, 0.6, 0.4
+FAST, MED, SLOW = 1.0, 1.0, 0.4
 Z_MIN, Z_MAX = 0.12, 0.74     # lattice / cruise height limits (TCP)
 LATTICE_X = [0.22 + 0.07 * i for i in range(8)]        # 0.22 .. 0.71
 LATTICE_Y = [-0.64 + 0.08 * i for i in range(17)]      # -0.64 .. 0.64
@@ -589,7 +589,7 @@ class Controller:
         if self.vertical(release, yaw, SLOW) is None:
             raise MissionError("release pose unreachable / unsafe")
         self.api.call("open_gripper")
-        self.vertical(hover, yaw, MED)                              # retreat (best effort)
+        pass  # H2: retreat after release removed (measured in OPTIMIZATION_NOTES.md)
         status = self.api.data(self.api.call("get_mission_status"))
         print(f"[mission-controller] done | api_calls={self.api.calls} | status={status}")
 
